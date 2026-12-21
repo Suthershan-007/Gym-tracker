@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tactical 5-Day Workout Logger</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #090d16;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: none;
+    }
+    /* Hide scrollbars cleanly for horizontal day tabs */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Smooth checkbox tick animation */
+    .check-btn svg {
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease;
+    }
+    .check-btn.checked svg {
+      transform: scale(1);
+      opacity: 1;
+    }
+    .check-btn:not(.checked) svg {
+      transform: scale(0.5);
+      opacity: 0;
+    }
+    /* Safe area bottom padding for iPhone home indicator */
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+    /* Custom subtle glass effect */
+    .glass-bar {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#090d16] text-slate-100">
+
+  <!-- Sticky Top Header & Day Selector -->
+  <header class="sticky top-0 z-30 glass-bar border-b border-slate-800/80 shadow-lg">
+    <div class="max-w-lg mx-auto px-4 pt-3 pb-2.5">
+      <!-- App Title + Reset Button -->
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+            <svg class="w-4 h-4 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h2m14 0h2M6 8v8m12-8v8M9 10v4m6-4v4M6 12h12" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm font-extrabold tracking-tight text-white truncate">TACTICAL 5-DAY</h1>
+            <p class="text-[11px] font-medium text-slate-400 truncate" id="day-subtitle">Push A • Chest, Shoulders, Triceps</p>
+          </div>
+        </div>
+        <button id="reset-day-btn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-[11px] font-semibold text-slate-300 border border-slate-700/70 transition shrink-0">
+          Reset Day
+        </button>
+      </div>
+
+      <!-- Horizontal Day Tabs -->
+      <nav id="day-tabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-1.5" aria-label="Workout Days"></nav>
+
+      <!-- Live Completion Progress Bar -->
+      <div class="mt-2 pt-2 border-t border-slate-800/60">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="font-semibold text-slate-300" id="progress-label">0 / 16 Completed</span>
+          <span class="font-bold text-cyan-400 tabular-nums" id="progress-percent">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="progress-bar-fill" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-blue-500 to-emerald-400 transition-all duration-300 ease-out" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workout Content -->
+  <main id="workout-container" class="flex-1 w-full max-w-lg mx-auto px-4 pt-4 pb-36 space-y-4">
+    <!-- Dynamically populated by JavaScript -->
+  </main>
+
+  <!-- Custom Reset Confirmation Modal (No native alert/confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xs bg-slate-900 border border-slate-700/80 rounded-2xl p-5 shadow-2xl">
+      <h2 class="text-base font-bold text-white mb-1">Reset Today's Progress?</h2>
+      <p class="text-xs text-slate-400 mb-4" id="confirm-modal-text">
+        This will uncheck all exercises for this day. Your logged weights and notes will stay saved unless you clear them too.
+      </p>
+      <div class="flex flex-col gap-2">
+        <button id="confirm-uncheck-only" type="button" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-xs font-bold text-white transition">
+          Uncheck Boxes Only (Keep Weights)
+        </button>
+        <button id="confirm-clear-all" type="button" class="w-full py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 active:scale-[0.98] text-xs font-bold text-white transition">
+          Clear Boxes + Weights + Notes
+        </button>
+        <button id="confirm-cancel" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-xs font-semibold text-slate-300 transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div class="px-4 py-2 rounded-full bg-slate-800 border border-emerald-500/40 text-xs font-semibold text-emerald-300 shadow-xl" id="toast-text">
+      Rest Complete!
+    </div>
+  </div>
+
+  <!-- Sticky Bottom Floating Rest Timer Bar -->
+  <footer class="fixed bottom-0 left-0 right-0 z-30 glass-bar border-t border-slate-800/90 safe-bottom shadow-[0_-8px_30px_rgba(0,0,0,0.45)]">
+    <div class="max-w-lg mx-auto px-4 pt-2.5 pb-1">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2.5">
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-950/90 border border-slate-800">
+            <span id="timer-dot" class="w-2 h-2 rounded-full bg-slate-600"></span>
+            <span id="timer-display" class="text-lg font-extrabold tracking-wider text-white tabular-nums leading-none">01:30</span>
+          </div>
+          <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Rest Timer</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="timer-toggle-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-xs font-bold text-white transition shadow-sm shadow-blue-600/30">
+            Start
+          </button>
+          <button id="timer-reset-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-semibold text-slate-300 border border-slate-700/70 transition">
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Start Rest Presets -->
+      <div class="grid grid-cols-5 gap-1.5">
+        <button type="button" data-seconds="30" class="preset-btn py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-[11px] font-semibold text-slate-200 border border-slate-700/60 transition">30s</button>
+        <button type="button" data-seconds="45" class="preset-btn py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-[11px] font-semibold text-slate-200 border border-slate-700/60 transition">45s</button>
+        <button type="button" data-seconds="60" class="preset-btn py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-[11px] font-semibold text-slate-200 border border-slate-700/60 transition">60s</button>
+        <button type="button" data-seconds="90" class="preset-btn py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-[11px] font-semibold text-slate-200 border border-slate-700/60 transition">90s</button>
+        <button type="button" data-seconds="120" class="preset-btn py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-[11px] font-semibold text-slate-200 border border-slate-700/60 transition">2m</button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Complete 5-Day Tactical Workout Dataset
+     */
+    const WORKOUT_DAYS = [
+      {
+        id: 'day1',
+        tabLabel: 'Day 1: Push A',
+        fullTitle: 'Push A • Chest, Shoulders, Triceps + Core',
+        sections: [
+          {
+            id: 'warmup',
+            title: 'Specific Warm-Up',
+            accent: 'amber',
+            hasLogging: false,
+            items: [
+              { id: 'd1_w1', name: 'Arm Circles (Forward & Backward)', prescription: '30 sec each', note: 'Lubricates shoulder joints' },
+              { id: 'd1_w2', name: 'Band Pull-Aparts (or Wall Angels)', prescription: '2 × 15', note: 'Fires up upper back for safe pressing' },
+              { id: 'd1_w3', name: 'Scapular Push-Ups', prescription: '2 × 12', note: 'Activates serratus anterior & shoulder stability' },
+              { id: 'd1_w4', name: 'Cat-Cow Stretch', prescription: '60 sec', note: 'Unlocks stiff lower/mid back from sitting' },
+              { id: 'd1_w5', name: 'Incline Dumbbell Press (light weight)', prescription: '2 × 10', note: 'Primes chest & triceps groove' }
+            ]
+          },
+          {
+            id: 'main',
+            title: 'Main Workout + Daily Core',
+            accent: 'blue',
+            hasLogging: true,
+            items: [
+              { id: 'd1_m1', name: 'Incline Dumbbell Press', prescription: '4 × 8–10', rest: '90 sec', restSec: 90, note: 'Builds sharp upper-chest shelf without barbell shoulder strain' },
+              { id: 'd1_m2', name: 'Standing Dumbbell Overhead Press', prescription: '3 × 8–10', rest: '90 sec', restSec: 90, note: 'Squeeze glutes and brace core—never arch your lower back' },
+              { id: 'd1_m3', name: 'Flat Machine Chest Press', prescription: '3 × 10–12', rest: '75 sec', restSec: 75, note: 'Safe stability to push close to fatigue' },
+              { id: 'd1_m4', name: 'Dumbbell Lateral Raises', prescription: '4 × 12–15', rest: '60 sec', restSec: 60, note: 'Key for broad, V-taper shoulders; lead slightly with elbows' },
+              { id: 'd1_m5', name: 'Cable Tricep Rope Pushdowns', prescription: '3 × 12–15', rest: '60 sec', restSec: 60, note: 'Flare rope out at bottom for full contraction' },
+              { id: 'd1_m6', name: 'Core: Dead Bug', prescription: '3 × 10/side', rest: '45 sec', restSec: 45, note: 'Keeps lower back glued to the floor—gold for back pain' },
+              { id: 'd1_m7', name: 'Core: Forearm Plank', prescription: '3 × 45 sec', rest: '45 sec', restSec: 45, note: 'Squeeze glutes, pull elbows toward toes' }
+            ]
+          },
+          {
+            id: 'cooldown',
+            title: 'Specific Cool-Down & Stretches',
+            accent: 'emerald',
+            hasLogging: false,
+            items: [
+              { id: 'd1_c1', name: 'Doorway / Rack Chest Stretch', prescription: '45 sec/side', note: 'Pectorals & front delts' },
+              { id: 'd1_c2', name: 'Cross-Body Shoulder Stretch', prescription: '30 sec/side', note: 'Deltoids' },
+              { id: 'd1_c3', name: 'Overhead Tricep Stretch', prescription: '30 sec/side', note: 'Triceps' },
+              { id: 'd1_c4', name: "Child's Pose (knees wide)", prescription: '60 sec', note: 'Lower back decompression' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'day2',
+        tabLabel: 'Day 2: Pull A',
+        fullTitle: 'Pull A • Back, Biceps, Pull-Up Mastery + Core',
+        sections: [
+          {
+            id: 'warmup',
+            title: 'Specific Warm-Up',
+            accent: 'amber',
+            hasLogging: false,
+            items: [
+              { id: 'd2_w1', name: 'Dead Hangs (on pull-up bar)', prescription: '2 × 20–30 sec', note: 'Decompresses spine & wakes up grip' },
+              { id: 'd2_w2', name: 'Banded Face Pulls (light)', prescription: '2 × 15', note: 'Activates rotator cuffs' },
+              { id: 'd2_w3', name: 'Thoracic Spine Rotations (all fours)', prescription: '10/side', note: 'Frees up upper back mobility' },
+              { id: 'd2_w4', name: 'Light Lat Pulldown', prescription: '2 × 12', note: 'Warms up lats before pull-ups' }
+            ]
+          },
+          {
+            id: 'main',
+            title: 'Main Workout + Daily Core',
+            accent: 'blue',
+            hasLogging: true,
+            items: [
+              { id: 'd2_m1', name: 'Pull-Up Progression (Negatives or Assisted)', prescription: '5 × 3–5', rest: '2 min', restSec: 120, note: 'Aim to control a 3–4 sec lower on every rep' },
+              { id: 'd2_m2', name: 'Chest-Supported Machine Row', prescription: '4 × 10–12', rest: '90 sec', restSec: 90, note: 'Zero lower-back stress; pull elbows toward hips' },
+              { id: 'd2_m3', name: 'Neutral-Grip Lat Pulldown', prescription: '3 × 10–12', rest: '75 sec', restSec: 75, note: 'Gives back width without tweaking shoulders' },
+              { id: 'd2_m4', name: 'Cable Face Pulls', prescription: '3 × 15', rest: '60 sec', restSec: 60, note: 'Fixes desk posture & protects shoulders' },
+              { id: 'd2_m5', name: 'Incline Dumbbell Bicep Curls', prescription: '3 × 10–12', rest: '60 sec', restSec: 60, note: 'Full stretch on biceps; avoid swinging' },
+              { id: 'd2_m6', name: 'Core: Hanging Knee Raises', prescription: '3 × 10–12', rest: '45 sec', restSec: 45, note: "Curl pelvis slightly up—don't just swing legs" },
+              { id: 'd2_m7', name: 'Core: Bird-Dog', prescription: '3 × 10/side', rest: '45 sec', restSec: 45, note: 'Bulletproofs lower back stabilizers' }
+            ]
+          },
+          {
+            id: 'cooldown',
+            title: 'Specific Cool-Down & Stretches',
+            accent: 'emerald',
+            hasLogging: false,
+            items: [
+              { id: 'd2_c1', name: 'Lat Stretch (holding rack/pillar, hips back)', prescription: '45 sec/side', note: 'Lats & mid-back' },
+              { id: 'd2_c2', name: 'Standing Bicep Wall Stretch', prescription: '30 sec/side', note: 'Biceps & forearms' },
+              { id: 'd2_c3', name: 'Kneeling Cat-Cow (slow)', prescription: '60 sec', note: 'Spine recovery' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'day3',
+        tabLabel: 'Day 3: Legs A',
+        fullTitle: 'Legs A • Knee-Friendly Strength & Glutes + Core',
+        sections: [
+          {
+            id: 'warmup',
+            title: 'Specific Warm-Up',
+            accent: 'amber',
+            hasLogging: false,
+            items: [
+              { id: 'd3_w1', name: 'Stationary Cycle (light resistance)', prescription: '3 min', note: 'Brings blood flow to old left knee tear safely' },
+              { id: 'd3_w2', name: 'Bodyweight Glute Bridges', prescription: '2 × 15', note: "Activates glutes so lower back doesn't take over" },
+              { id: 'd3_w3', name: '90/90 Hip Switches', prescription: '10 total', note: 'Opens tight hips from sitting' },
+              { id: 'd3_w4', name: "World's Greatest Stretch", prescription: '5/side', note: 'Full hip, hamstring, and spine prep' }
+            ]
+          },
+          {
+            id: 'main',
+            title: 'Main Workout + Daily Core',
+            accent: 'blue',
+            hasLogging: true,
+            items: [
+              { id: 'd3_m1', name: 'Goblet Box Squat (to bench/box)', prescription: '4 × 10', rest: '90 sec', restSec: 90, note: 'Controls depth safely for left knee & keeps torso upright' },
+              { id: 'd3_m2', name: 'Romanian Deadlift (Dumbbells)', prescription: '4 × 10', rest: '90 sec', restSec: 90, note: 'Hinge hips back; keep DBs close to thighs; stop at mid-shin' },
+              { id: 'd3_m3', name: 'Bulgarian Split Squat (Light/BW first)', prescription: '3 × 8/leg', rest: '75 sec', restSec: 75, note: 'Fixes strength imbalances between right & left knee' },
+              { id: 'd3_m4', name: 'Seated Hamstring Curl Machine', prescription: '3 × 12', rest: '60 sec', restSec: 60, note: 'Isolates hamstrings to actively stabilize knee ligaments' },
+              { id: 'd3_m5', name: 'Standing Calf Raises', prescription: '3 × 15', rest: '45 sec', restSec: 45, note: 'Full pause at bottom & top' },
+              { id: 'd3_m6', name: 'Core: Side Plank', prescription: '3 × 30 sec/side', rest: '45 sec', restSec: 45, note: 'Crucial lateral stabilizer for lower back protection' },
+              { id: 'd3_m7', name: 'Core: Reverse Crunches', prescription: '3 × 12', rest: '45 sec', restSec: 45, note: 'Targets lower abs without pulling on neck/back' }
+            ]
+          },
+          {
+            id: 'cooldown',
+            title: 'Specific Cool-Down & Stretches',
+            accent: 'emerald',
+            hasLogging: false,
+            items: [
+              { id: 'd3_c1', name: 'Kneeling Hip Flexor Stretch', prescription: '45 sec/side', note: 'Releases tight hip flexors that cause lower back pain' },
+              { id: 'd3_c2', name: 'Figure-4 Glute Stretch (lying down)', prescription: '45 sec/side', note: 'Glutes & piriformis' },
+              { id: 'd3_c3', name: 'Standing Quad Stretch (hold support)', prescription: '30 sec/side', note: 'Quads without twisting knee' },
+              { id: 'd3_c4', name: 'Hamstring Doorway/Towel Stretch', prescription: '45 sec/side', note: 'Hamstrings' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'day4',
+        tabLabel: 'Day 4: Upper Athletic',
+        fullTitle: 'Upper Athletic • Push + Pull Supersets + Core',
+        sections: [
+          {
+            id: 'warmup',
+            title: 'Specific Warm-Up',
+            accent: 'amber',
+            hasLogging: false,
+            items: [
+              { id: 'd4_w1', name: 'Jumping Jacks (or Fast March in place)', prescription: '60 sec', note: 'Elevates heart rate' },
+              { id: 'd4_w2', name: 'Band Pull-Aparts + Shoulder Dislocates', prescription: '2 × 12', note: 'Opens chest and upper back' },
+              { id: 'd4_w3', name: 'Push-Up to Downward Dog', prescription: '2 × 8', note: 'Dynamic upper-body & hamstring flow' }
+            ]
+          },
+          {
+            id: 'main',
+            title: 'Main Workout + Daily Core',
+            accent: 'blue',
+            hasLogging: true,
+            items: [
+              { id: 'd4_m1', name: 'A1: Push-Ups (Hands elevated or weighted)', prescription: '3 × 15–20', rest: '30 sec', restSec: 30, note: 'Clean, fast athletic reps; chest near floor' },
+              { id: 'd4_m2', name: 'A2: Single-Arm Dumbbell Row', prescription: '3 × 10/side', rest: '90 sec', restSec: 90, note: 'Brace hand on bench to keep lower back neutral' },
+              { id: 'd4_m3', name: 'B1: Arnold Press (Seated, back supported)', prescription: '3 × 10–12', rest: '30 sec', restSec: 30, note: 'Hits all three shoulder heads cleanly' },
+              { id: 'd4_m4', name: 'B2: Cable Straight-Arm Pulldown', prescription: '3 × 12–15', rest: '75 sec', restSec: 75, note: 'Carves lats & connects core to upper body' },
+              { id: 'd4_m5', name: 'C1: Hammer Curls', prescription: '3 × 12', rest: '30 sec', restSec: 30, note: 'Forearm & brachialis thickness' },
+              { id: 'd4_m6', name: 'C2: Overhead Cable Tricep Extension', prescription: '3 × 12', rest: '60 sec', restSec: 60, note: 'Long-head tricep stretch' },
+              { id: 'd4_m7', name: "Core: Farmer's Carry (Heavy DBs)", prescription: '3 × 40 sec walk', rest: '60 sec', restSec: 60, note: 'Ultimate tactical core, grip, and trap builder' }
+            ]
+          },
+          {
+            id: 'cooldown',
+            title: 'Specific Cool-Down & Stretches',
+            accent: 'emerald',
+            hasLogging: false,
+            items: [
+              { id: 'd4_c1', name: 'Pec Stretch on Floor/Bench', prescription: '45 sec/side', note: 'Chest & front shoulders' },
+              { id: 'd4_c2', name: 'Kneeling Prayer Stretch (hands on bench)', prescription: '45 sec', note: 'Lats & thoracic spine' },
+              { id: 'd4_c3', name: 'Forearm Flexor/Extensor Stretch', prescription: '30 sec/side', note: "Relieves grip tension from Farmer's Carries" }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'day5',
+        tabLabel: 'Day 5: Lower Athletic',
+        fullTitle: 'Lower Athletic • Conditioning + Core',
+        sections: [
+          {
+            id: 'warmup',
+            title: 'Specific Warm-Up',
+            accent: 'amber',
+            hasLogging: false,
+            items: [
+              { id: 'd5_w1', name: 'Treadmill Incline Walk (light)', prescription: '4 min', note: 'Gradual lower-body & knee warm-up' },
+              { id: 'd5_w2', name: 'Mini-Band Lateral Walks (or BW Side Lunges)', prescription: '2 × 12/side', note: 'Fires up glute medius to stabilize left knee' },
+              { id: 'd5_w3', name: "Cobra to Child's Pose Flow", prescription: '60 sec', note: 'Gently mobilizes lower spine' }
+            ]
+          },
+          {
+            id: 'main',
+            title: 'Main Workout + Daily Core',
+            accent: 'blue',
+            hasLogging: true,
+            items: [
+              { id: 'd5_m1', name: 'Leg Press (feet high & shoulder-width)', prescription: '4 × 10–12', rest: '90 sec', restSec: 90, note: 'Builds strong quads/glutes with zero spinal compression' },
+              { id: 'd5_m2', name: 'Step-Ups (Low-to-Mid Box)', prescription: '3 × 10/leg', rest: '75 sec', restSec: 75, note: 'Real-world athletic knee control' },
+              { id: 'd5_m3', name: 'Barbell or DB Glute Bridge (Hip Thrust)', prescription: '4 × 12', rest: '75 sec', restSec: 75, note: 'Protects lower back & adds athletic speed' },
+              { id: 'd5_m4', name: 'Conditioning: Incline Treadmill Walk', prescription: '12–15 min', rest: '—', restSec: null, note: '8–10% incline, 4.5–5.5 km/h (torches fat, spares knees)' },
+              { id: 'd5_m5', name: 'Core: Cable Pallof Press', prescription: '3 × 12/side', rest: '45 sec', restSec: 45, note: 'Anti-rotation strength—protects spine during twists' },
+              { id: 'd5_m6', name: 'Core: Ab Wheel Rollouts (or Stability Ball)', prescription: '3 × 10', rest: '45 sec', restSec: 45, note: 'Deep anterior core stability' }
+            ]
+          },
+          {
+            id: 'cooldown',
+            title: 'Specific Cool-Down & Stretches',
+            accent: 'emerald',
+            hasLogging: false,
+            items: [
+              { id: 'd5_c1', name: 'Lying Knee-to-Chest (gentle, alternate legs)', prescription: '45 sec/side', note: 'Lower back & glutes' },
+              { id: 'd5_c2', name: 'Seated Butterfly Stretch', prescription: '45 sec', note: 'Adductors & hips' },
+              { id: 'd5_c3', name: 'Calf Stretch on Step/Wall', prescription: '30 sec/side', note: 'Calves & Achilles' }
+            ]
+          }
+        ]
+      }
+    ];
+
+    /**
+     * Color theme mappings for each phase section
+     */
+    const ACCENT_STYLES = {
+      amber: {
+        cardBorder: 'border-amber-500/25',
+        headerBg: 'bg-amber-500/10',
+        dot: 'bg-amber-400',
+        titleText: 'text-amber-300',
+        badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        checkBg: 'bg-amber-500 border-amber-400 text-slate-950'
+      },
+      blue: {
+        cardBorder: 'border-blue-500/25',
+        headerBg: 'bg-blue-500/10',
+        dot: 'bg-blue-400',
+        titleText: 'text-blue-300',
+        badge: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+        checkBg: 'bg-blue-500 border-blue-400 text-white'
+      },
+      emerald: {
+        cardBorder: 'border-emerald-500/25',
+        headerBg: 'bg-emerald-500/10',
+        dot: 'bg-emerald-400',
+        titleText: 'text-emerald-300',
+        badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        checkBg: 'bg-emerald-500 border-emerald-400 text-slate-950'
+      }
+    };
+
+    const STORAGE_KEY = 'tactical_5day_logger_v1';
+
+    /**
+     * App State with safe localStorage persistence
+     */
+    let state = {
+      activeDayId: 'day1',
+      checked: {},   // { [itemId]: boolean }
+      logs: {},      // { [itemId]: { weight: string, reps: string } }
+      collapsed: {}  // { `${dayId}_${sectionId}`: boolean }
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            activeDayId: parsed.activeDayId || 'day1',
+            checked: parsed.checked || {},
+            logs: parsed.logs || {},
+            collapsed: parsed.collapsed || {}
+          };
+        }
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state:', e);
+      }
+    }
+
+    /**
+     * Toast feedback helper
+     */
+    let toastTimeout = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const text = document.getElementById('toast-text');
+      text.textContent = message;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    /**
+     * Render Day Selector Tabs
+     */
+    function renderTabs() {
+      const nav = document.getElementById('day-tabs');
+      nav.innerHTML = '';
+
+      WORKOUT_DAYS.forEach(day => {
+        const isActive = day.id === state.activeDayId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isActive
+          ? 'px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-blue-600 text-white shadow-md shadow-blue-600/25 border border-blue-400/40 transition shrink-0'
+          : 'px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-slate-800/75 text-slate-400 hover:text-slate-200 border border-slate-700/60 transition shrink-0';
+        btn.textContent = day.tabLabel;
+        btn.addEventListener('click', () => {
+          state.activeDayId = day.id;
+          saveState();
+          renderApp();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        nav.appendChild(btn);
+      });
+    }
+
+    /**
+     * Calculate & Update Live Progress Bar for Active Day
+     */
+    function updateProgressBar() {
+      const day = WORKOUT_DAYS.find(d => d.id === state.activeDayId);
+      if (!day) return;
+
+      let total = 0;
+      let done = 0;
+      day.sections.forEach(sec => {
+        sec.items.forEach(item => {
+          total++;
+          if (state.checked[item.id]) done++;
+        });
+      });
+
+      const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+      document.getElementById('progress-label').textContent = `${done} / ${total} Completed`;
+      document.getElementById('progress-percent').textContent = `${pct}%`;
+      document.getElementById('progress-bar-fill').style.width = `${pct}%`;
+      document.getElementById('day-subtitle').textContent = day.fullTitle;
+    }
+
+    /**
+     * Render Active Day's Collapsible Phase Cards & Exercise Checklists
+     */
+    function renderWorkout() {
+      const container = document.getElementById('workout-container');
+      const day = WORKOUT_DAYS.find(d => d.id === state.activeDayId);
+      if (!day) return;
+
+      container.innerHTML = '';
+
+      day.sections.forEach(sec => {
+        const theme = ACCENT_STYLES[sec.accent] || ACCENT_STYLES.blue;
+        const collapseKey = `${day.id}_${sec.id}`;
+        const isCollapsed = !!state.collapsed[collapseKey];
+
+        const secTotal = sec.items.length;
+        const secDone = sec.items.filter(i => state.checked[i.id]).length;
+
+        const card = document.createElement('section');
+        card.className = `rounded-2xl bg-slate-900/90 border ${theme.cardBorder} overflow-hidden shadow-lg shadow-black/25`;
+
+        // Section Header (clickable to collapse/expand)
+        const headerBtn = document.createElement('button');
+        headerBtn.type = 'button';
+        headerBtn.className = `w-full flex items-center justify-between px-4 py-3 ${theme.headerBg} text-left active:opacity-90 transition`;
+        headerBtn.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full ${theme.dot} shrink-0"></span>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider ${theme.titleText} truncate">${sec.title}</h2>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${theme.badge} tabular-nums" data-sec-count="${sec.id}">${secDone}/${secTotal}</span>
+            <svg class="w-4 h-4 text-slate-400 transition-transform duration-200 ${isCollapsed ? '-rotate-90' : 'rotate-0'}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        `;
+        headerBtn.addEventListener('click', () => {
+          state.collapsed[collapseKey] = !state.collapsed[collapseKey];
+          saveState();
+          renderWorkout();
+        });
+        card.appendChild(headerBtn);
+
+        // Exercise List Body
+        if (!isCollapsed) {
+          const list = document.createElement('div');
+          list.className = 'divide-y divide-slate-800/80';
+
+          sec.items.forEach(item => {
+            const isChecked = !!state.checked[item.id];
+            const log = state.logs[item.id] || { weight: '', reps: '' };
+
+            const row = document.createElement('div');
+            row.className = `px-3.5 py-3 transition-all duration-200 ${isChecked ? 'bg-slate-900/40 opacity-60' : 'bg-transparent'}`;
+
+            // Top row: Big Checkbox + Exercise Info
+            const topRow = document.createElement('div');
+            topRow.className = 'flex items-start gap-3';
+
+            // Big tactile checkbox button
+            const checkBtn = document.createElement('button');
+            checkBtn.type = 'button';
+            checkBtn.setAttribute('aria-label', `Mark ${item.name} as ${isChecked ? 'incomplete' : 'complete'}`);
+            checkBtn.className = `check-btn mt-0.5 w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 active:scale-90 transition ${
+              isChecked ? `checked ${theme.checkBg}` : 'border-slate-600 bg-slate-800/60 hover:border-slate-400'
+            }`;
+            checkBtn.innerHTML = `
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            `;
+            checkBtn.addEventListener('click', () => {
+              state.checked[item.id] = !state.checked[item.id];
+              saveState();
+              renderWorkout();
+              updateProgressBar();
+            });
+
+            // Exercise Text Details
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'flex-1 min-w-0';
+
+            const nameEl = document.createElement('div');
+            nameEl.className = `text-[13px] font-bold leading-snug ${isChecked ? 'line-through text-slate-400' : 'text-slate-100'}`;
+            nameEl.textContent = item.name;
+
+            const metaDiv = document.createElement('div');
+            metaDiv.className = 'flex flex-wrap items-center gap-1.5 mt-1';
+
+            const rxBadge = document.createElement('span');
+            rxBadge.className = 'px-2 py-0.5 rounded-md bg-slate-800 text-[11px] font-semibold text-slate-200 border border-slate-700/70';
+            rxBadge.textContent = item.prescription;
+            metaDiv.appendChild(rxBadge);
+
+            // Rest badge (tappable to quick-load the rest timer!)
+            if (item.rest) {
+              if (item.restSec) {
+                const restBtn = document.createElement('button');
+                restBtn.type = 'button';
+                restBtn.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/10 hover:bg-cyan-500/20 active:scale-95 text-[11px] font-semibold text-cyan-300 border border-cyan-500/25 transition';
+                restBtn.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Rest: ${item.rest}`;
+                restBtn.title = 'Tap to start rest timer';
+                restBtn.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  setTimer(item.restSec, true);
+                  showToast(`Rest timer started: ${item.rest}`);
+                });
+                metaDiv.appendChild(restBtn);
+              } else {
+                const restSpan = document.createElement('span');
+                restSpan.className = 'px-2 py-0.5 rounded-md bg-slate-800/70 text-[11px] font-medium text-slate-400 border border-slate-700/50';
+                restSpan.textContent = `Rest: ${item.rest}`;
+                metaDiv.appendChild(restSpan);
+              }
+            }
+
+            const noteEl = document.createElement('p');
+            noteEl.className = 'text-[11px] text-slate-400 leading-relaxed mt-1.5';
+            noteEl.textContent = item.note;
+
+            infoDiv.appendChild(nameEl);
+            infoDiv.appendChild(metaDiv);
+            infoDiv.appendChild(noteEl);
+
+            topRow.appendChild(checkBtn);
+            topRow.appendChild(infoDiv);
+            row.appendChild(topRow);
+
+            // Inline Weight (kg) & Reps/Notes Inputs for Main Workout + Core
+            if (sec.hasLogging) {
+              const inputsRow = document.createElement('div');
+              inputsRow.className = 'mt-2.5 pl-10 grid grid-cols-12 gap-2';
+
+              const weightWrap = document.createElement('div');
+              weightWrap.className = 'col-span-4 relative';
+              const weightInput = document.createElement('input');
+              weightInput.type = 'text';
+              weightInput.inputMode = 'decimal';
+              weightInput.placeholder = 'Weight';
+              weightInput.value = log.weight || '';
+              weightInput.className = 'w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-950/80 border border-slate-700/70 focus:border-blue-500 focus:outline-none text-xs font-semibold text-white placeholder-slate-500 transition';
+              weightInput.addEventListener('input', (e) => {
+                if (!state.logs[item.id]) state.logs[item.id] = { weight: '', reps: '' };
+                state.logs[item.id].weight = e.target.value;
+                saveState();
+              });
+              const unit = document.createElement('span');
+              unit.className = 'absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-500 pointer-events-none';
+              unit.textContent = 'kg';
+              weightWrap.appendChild(weightInput);
+              weightWrap.appendChild(unit);
+
+              const repsWrap = document.createElement('div');
+              repsWrap.className = 'col-span-8';
+              const repsInput = document.createElement('input');
+              repsInput.type = 'text';
+              repsInput.placeholder = 'Reps / notes (e.g. 10, 10, 9)';
+              repsInput.value = log.reps || '';
+              repsInput.className = 'w-full px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-slate-700/70 focus:border-blue-500 focus:outline-none text-xs text-slate-100 placeholder-slate-500 transition';
+              repsInput.addEventListener('input', (e) => {
+                if (!state.logs[item.id]) state.logs[item.id] = { weight: '', reps: '' };
+                state.logs[item.id].reps = e.target.value;
+                saveState();
+              });
+              repsWrap.appendChild(repsInput);
+
+              inputsRow.appendChild(weightWrap);
+              inputsRow.appendChild(repsWrap);
+              row.appendChild(inputsRow);
+            }
+
+            list.appendChild(row);
+          });
+
+          card.appendChild(list);
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function renderApp() {
+      renderTabs();
+      updateProgressBar();
+      renderWorkout();
+    }
+
+    /**
+     * Reset Day Modal Logic
+     */
+    const modal = document.getElementById('confirm-modal');
+    document.getElementById('reset-day-btn').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+    document.getElementById('confirm-cancel').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    });
+
+    function resetActiveDay(clearLogs) {
+      const day = WORKOUT_DAYS.find(d => d.id === state.activeDayId);
+      if (!day) return;
+      day.sections.forEach(sec => {
+        sec.items.forEach(item => {
+          delete state.checked[item.id];
+          if (clearLogs) delete state.logs[item.id];
+        });
+      });
+      saveState();
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      renderApp();
+      showToast(clearLogs ? 'Day fully cleared' : 'Checkboxes reset');
+    }
+
+    document.getElementById('confirm-uncheck-only').addEventListener('click', () => resetActiveDay(false));
+    document.getElementById('confirm-clear-all').addEventListener('click', () => resetActiveDay(true));
+
+    /**
+     * Floating Rest Timer Logic
+     */
+    let timerDefault = 90;
+    let timerRemaining = 90;
+    let timerInterval = null;
+
+    const timerDisplay = document.getElementById('timer-display');
+    const timerToggleBtn = document.getElementById('timer-toggle-btn');
+    const timerResetBtn = document.getElementById('timer-reset-btn');
+    const timerDot = document.getElementById('timer-dot');
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      timerDisplay.textContent = formatTime(timerRemaining);
+      if (timerInterval) {
+        timerToggleBtn.textContent = 'Pause';
+        timerToggleBtn.className = 'px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-xs font-bold text-slate-950 transition shadow-sm shadow-amber-500/30';
+        timerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } else {
+        timerToggleBtn.textContent = 'Start';
+        timerToggleBtn.className = 'px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-xs font-bold text-white transition shadow-sm shadow-blue-600/30';
+        timerDot.className = timerRemaining === 0 ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-slate-600';
+      }
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      updateTimerUI();
+    }
+
+    function startTimer() {
+      if (timerRemaining <= 0) timerRemaining = timerDefault;
+      if (timerInterval) return;
+      timerInterval = setInterval(() => {
+        timerRemaining--;
+        if (timerRemaining <= 0) {
+          timerRemaining = 0;
+          stopTimer();
+          showToast('Rest complete — hit your next set!');
+          if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+        } else {
+          updateTimerUI();
+        }
+      }, 1000);
+      updateTimerUI();
+    }
+
+    function setTimer(seconds, autoStart = false) {
+      stopTimer();
+      timerDefault = seconds;
+      timerRemaining = seconds;
+      updateTimerUI();
+      if (autoStart) startTimer();
+    }
+
+    timerToggleBtn.addEventListener('click', () => {
+      if (timerInterval) {
+        stopTimer();
+      } else {
+        startTimer();
+      }
+    });
+
+    timerResetBtn.addEventListener('click', () => {
+      stopTimer();
+      timerRemaining = timerDefault;
+      updateTimerUI();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sec = parseInt(btn.dataset.seconds, 10);
+        setTimer(sec, true);
+      });
+    });
+
+    // Boot App
+    loadState();
+    renderApp();
+    updateTimerUI();
+  </script>
+</body>
+</html>
